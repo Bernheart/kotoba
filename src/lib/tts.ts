@@ -70,48 +70,82 @@ export function pickVoice(uri?: string): SpeechSynthesisVoice | undefined {
 
 export type SpeakResult = 'ok' | 'unsupported' | 'error' | 'silent'
 
+/** What happened to the last utterance — shown in Settings → Audio to diagnose a silent phone. */
+export interface SpeechReport {
+  result: SpeakResult
+  error?: string
+  voice?: string
+  voices: number
+  retried: boolean
+}
+let lastReport: SpeechReport | null = null
+export const lastSpeechReport = () => lastReport
+
 let current: SpeechSynthesisUtterance | null = null
 
-/** Speak Japanese text. Must be called directly from a user gesture on iOS. */
-export function speak(
-  text: string,
-  opts: { rate?: number; voiceURI?: string; onEnd?: () => void } = {},
-): Promise<SpeakResult> {
-  if (!ttsSupported || !text) return Promise.resolve('unsupported')
-  const synth = window.speechSynthesis
-  synth.cancel()
+function utter(text: string, rate: number, voice: SpeechSynthesisVoice | undefined) {
   const u = new SpeechSynthesisUtterance(text)
   u.lang = 'ja-JP'
-  const voice = pickVoice(opts.voiceURI)
   if (voice) u.voice = voice
-  u.rate = opts.rate ?? 0.9
+  u.rate = rate
+  return u
+}
+
+function play(u: SpeechSynthesisUtterance, onEnd?: () => void): Promise<{ result: SpeakResult; error?: string }> {
+  const synth = window.speechSynthesis
   current = u
   return new Promise((resolve) => {
     let started = false
     const timer = setTimeout(() => {
-      // No start event in time: either no voice, or the engine is busy.
-      if (!started && current === u) resolve('silent')
-    }, 2500)
+      // No start event in time: either no voice, or the engine is stuck.
+      if (!started && current === u) resolve({ result: 'silent' })
+    }, 1500)
     u.onstart = () => {
       started = true
       clearTimeout(timer)
-      resolve('ok')
+      resolve({ result: 'ok' })
     }
     u.onend = () => {
       clearTimeout(timer)
-      if (!started) resolve('ok')
-      opts.onEnd?.()
+      if (!started) resolve({ result: 'ok' })
+      onEnd?.()
     }
     u.onerror = (e) => {
       clearTimeout(timer)
       // "interrupted"/"canceled" happen when we start a new utterance — not a failure.
-      if (e.error === 'interrupted' || e.error === 'canceled') resolve('ok')
-      else resolve('error')
-      opts.onEnd?.()
+      if (e.error === 'interrupted' || e.error === 'canceled') resolve({ result: 'ok' })
+      else resolve({ result: 'error', error: e.error })
+      onEnd?.()
     }
-    synth.speak(u)
+    // A synth left paused (app backgrounded) swallows new utterances on iOS.
     if (synth.paused) synth.resume()
+    synth.speak(u)
   })
+}
+
+/** Speak Japanese text. Must be called directly from a user gesture on iOS. */
+export async function speak(
+  text: string,
+  opts: { rate?: number; voiceURI?: string; onEnd?: () => void } = {},
+): Promise<SpeakResult> {
+  if (!ttsSupported || !text) return 'unsupported'
+  const synth = window.speechSynthesis
+  // WebKit can drop an utterance queued right after cancel() when nothing was playing — only cancel real speech.
+  if (synth.speaking || synth.pending) synth.cancel()
+  if (!jaVoices.length) loadVoices()
+  const rate = opts.rate ?? 0.9
+  const voice = pickVoice(opts.voiceURI)
+  let res = await play(utter(text, rate, voice), opts.onEnd)
+  let retried = false
+  // A voice picked from getVoices() can be stale after an iOS update; fall back to the system's ja-JP voice.
+  if (res.result !== 'ok' && voice) {
+    retried = true
+    synth.cancel()
+    if (synth.paused) synth.resume()
+    res = await play(utter(text, rate, undefined), opts.onEnd)
+  }
+  lastReport = { ...res, voice: voice?.name, voices: jaVoices.length, retried }
+  return res.result
 }
 
 export function stopSpeaking() {

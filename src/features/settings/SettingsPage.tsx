@@ -6,7 +6,7 @@ import { useT } from '../../lib/i18n'
 import { setSetting, useSettings } from '../../lib/settings'
 import { useSpeak } from '../../components/SpeakButton'
 import { applyScheduler } from '../../lib/srs/schedule'
-import { ttsSupported, useJapaneseVoices } from '../../lib/tts'
+import { lastSpeechReport, ttsSupported, useJapaneseVoices, type SpeechReport } from '../../lib/tts'
 import { useVocab } from '../../lib/vocab-context'
 import { BackupSection } from './BackupSection'
 import { SyncSection } from './SyncSection'
@@ -52,6 +52,7 @@ export function SettingsPage() {
   const { decks } = useVocab()
   const { voices, loaded } = useJapaneseVoices()
   const say = useSpeak()
+  const [speech, setSpeech] = useState<SpeechReport | null>(null)
   const [persisted, setPersisted] = useState<boolean | null>(null)
   useEffect(() => {
     void requestPersistence().then(setPersisted)
@@ -208,8 +209,8 @@ export function SettingsPage() {
         <Row label={t.settings.autoplay}>
           <Toggle checked={s.autoplayAudio} onChange={(v) => setSetting('autoplayAudio', v)} label={t.settings.autoplay} />
         </Row>
-        <Row label={t.settings.test}>
-          <Button size="sm" onClick={() => say('こんにちは。日本語の勉強、がんばりましょう！')}>
+        <Row label={t.settings.test} hint={speech && t.settings.speechReport(speech)}>
+          <Button size="sm" onClick={() => void say('こんにちは。日本語の勉強、がんばりましょう！').then(() => setSpeech(lastSpeechReport()))}>
             ▶ こんにちは
           </Button>
         </Row>

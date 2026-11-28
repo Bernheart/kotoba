@@ -496,6 +496,8 @@ export const pl: Dict = {
     voice: 'Głos japoński',
     voiceAuto: 'Automatycznie',
     rate: 'Tempo mowy',
+    speechReport: (r: { result: string; error?: string; voice?: string; voices: number; retried: boolean }) =>
+      `${r.result === 'ok' ? '✓ Mowa ruszyła' : r.result === 'silent' ? '✗ Mowa nie ruszyła' : `✗ Błąd mowy${r.error ? ` (${r.error})` : ''}`} · głosy japońskie: ${r.voices}${r.voice ? ` · ${r.voice}` : ''}${r.retried ? ' · ponowiono z głosem systemowym' : ''}. Brak dźwięku mimo ✓? Sprawdź przełącznik wyciszenia i głośność.`,
     test: 'Test',
     autoplay: 'Odtwarzaj dźwięk po odsłonięciu odpowiedzi',
     noVoiceTitle: 'Brak japońskiego głosu',
