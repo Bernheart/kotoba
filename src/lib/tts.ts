@@ -123,6 +123,19 @@ function play(u: SpeechSynthesisUtterance, onEnd?: () => void): Promise<{ result
   })
 }
 
+/**
+ * Safari (iOS 17+) mutes page audio with the ring/silent switch unless the page asks for a "playback" audio session,
+ * like a music app. Learners usually keep the phone on silent, so ask for it before speaking.
+ */
+function requestPlaybackSession() {
+  const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession
+  try {
+    if (session && session.type !== 'playback') session.type = 'playback'
+  } catch {
+    /* older Safari / other browsers */
+  }
+}
+
 /** Speak Japanese text. Must be called directly from a user gesture on iOS. */
 export async function speak(
   text: string,
@@ -130,6 +143,7 @@ export async function speak(
 ): Promise<SpeakResult> {
   if (!ttsSupported || !text) return 'unsupported'
   const synth = window.speechSynthesis
+  requestPlaybackSession()
   // WebKit can drop an utterance queued right after cancel() when nothing was playing — only cancel real speech.
   if (synth.speaking || synth.pending) synth.cancel()
   if (!jaVoices.length) loadVoices()
@@ -155,6 +169,7 @@ export function stopSpeaking() {
 /** iOS only lets speech start from a user gesture; a silent utterance inside a tap unlocks later auto-play. */
 export function unlockSpeech() {
   if (!ttsSupported) return
+  requestPlaybackSession()
   const u = new SpeechSynthesisUtterance(' ')
   u.volume = 0
   u.lang = 'ja-JP'
