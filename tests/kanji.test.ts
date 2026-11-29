@@ -238,7 +238,7 @@ describe('draw-and-check leniency (simulated handwriting)', () => {
     expect(shuffledOk / n).toBeGreaterThan(0.9)
     expect(missingOk).toBe(0)
     expect(otherOk / otherN).toBeLessThan(0.02)
-  })
+  }, 30_000) // simulates hundreds of drawings — slow on CI runners
 })
 
 describe('write from meaning', () => {
