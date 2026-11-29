@@ -209,11 +209,12 @@ export function SettingsPage() {
         <Row label={t.settings.autoplay}>
           <Toggle checked={s.autoplayAudio} onChange={(v) => setSetting('autoplayAudio', v)} label={t.settings.autoplay} />
         </Row>
-        <Row label={t.settings.test} hint={speech && t.settings.speechReport(speech)}>
+        <Row label={t.settings.test}>
           <Button size="sm" onClick={() => void say('こんにちは。日本語の勉強、がんばりましょう！').then(() => setSpeech(lastSpeechReport()))}>
             ▶ こんにちは
           </Button>
         </Row>
+        {speech && <p className="border-t border-line/50 px-4 py-3 text-[13px] text-faint">{t.settings.speechReport(speech)}</p>}
       </Group>
 
       <SyncSection />
