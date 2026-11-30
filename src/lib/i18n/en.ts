@@ -494,7 +494,7 @@ export const en = {
     voiceAuto: 'Automatic',
     rate: 'Speech rate',
     speechReport: (r: { result: string; error?: string; voice?: string; voices: number; retried: boolean }) =>
-      `${r.result === 'ok' ? '✓ Speech started' : r.result === 'silent' ? '✗ Speech never started' : `✗ Speech error${r.error ? ` (${r.error})` : ''}`} · ${r.voices} Japanese ${r.voices === 1 ? 'voice' : 'voices'}${r.voice ? ` · ${r.voice}` : ''}${r.retried ? ' · retried with the system voice' : ''}. No sound but ✓? Check the silent switch and volume.`,
+      `${r.result === 'ok' ? '✓ Speech started' : r.result === 'silent' ? '✗ Speech never started' : `✗ Speech error${r.error ? ` (${r.error})` : ''}`} · ${r.voices} Japanese ${r.voices === 1 ? 'voice' : 'voices'}${r.voice ? ` · ${r.voice}` : ''}${r.retried ? ' · retried with the system voice' : ''}. No sound but ✓? Turn Silent Mode off (crossed-out bell at the top of the screen) — it mutes speech on the speaker, not in headphones.`,
     test: 'Test',
     autoplay: 'Play audio when the answer is shown',
     noVoiceTitle: 'No Japanese voice found',

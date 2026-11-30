@@ -7,6 +7,7 @@ import { useSpeak } from '../../components/SpeakButton'
 import { Button, ProgressBar, Segmented } from '../../components/ui'
 import { inScope } from '../../lib/decks'
 import { exampleTranslation, useLang, useT } from '../../lib/i18n'
+import { beginCapture, endCapture } from '../../lib/audio-session'
 import { stripMarkup } from '../../lib/jp/markup'
 import { logPractice, shuffle } from '../../lib/srs/queue'
 import type { VocabEntry } from '../../lib/vocab'
@@ -89,12 +90,14 @@ function ShadowItem({ word, onNext }: { word: VocabEntry; onNext: () => void }) 
       return
     }
     try {
+      beginCapture()
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
       const mr = new MediaRecorder(stream)
       const chunks: Blob[] = []
       mr.ondataavailable = (e) => chunks.push(e.data)
       mr.onstop = () => {
         stream.getTracks().forEach((tr) => tr.stop())
+        endCapture()
         const blob = new Blob(chunks, { type: mr.mimeType || 'audio/mp4' })
         setRec({ state: 'ready', url: URL.createObjectURL(blob) })
       }
@@ -104,9 +107,18 @@ function ShadowItem({ word, onNext }: { word: VocabEntry; onNext: () => void }) 
       // speak along: start the model sentence right away
       play()
     } catch {
+      endCapture()
       setRec({ state: 'denied' })
     }
   }
+
+  // leaving mid-recording must release the microphone
+  useEffect(
+    () => () => {
+      if (recorder.current?.state === 'recording') recorder.current.stop()
+    },
+    [],
+  )
 
   const playMine = () => {
     if (!rec.url) return

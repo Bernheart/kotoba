@@ -3,6 +3,7 @@
 // and the voice list is unreliable (ja-JP voices may be missing from getVoices() yet still work via utterance.lang).
 
 import { useSyncExternalStore } from 'react'
+import { holdPlayback, releasePlayback } from './audio-session'
 
 export const ttsSupported = typeof window !== 'undefined' && 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window
 
@@ -98,7 +99,10 @@ function play(u: SpeechSynthesisUtterance, onEnd?: () => void): Promise<{ result
     let started = false
     const timer = setTimeout(() => {
       // No start event in time: either no voice, or the engine is stuck.
-      if (!started && current === u) resolve({ result: 'silent' })
+      if (!started && current === u) {
+        releasePlayback()
+        resolve({ result: 'silent' })
+      }
     }, 1500)
     u.onstart = () => {
       started = true
@@ -108,6 +112,7 @@ function play(u: SpeechSynthesisUtterance, onEnd?: () => void): Promise<{ result
     u.onend = () => {
       clearTimeout(timer)
       if (!started) resolve({ result: 'ok' })
+      if (current === u) releasePlayback()
       onEnd?.()
     }
     u.onerror = (e) => {
@@ -115,25 +120,13 @@ function play(u: SpeechSynthesisUtterance, onEnd?: () => void): Promise<{ result
       // "interrupted"/"canceled" happen when we start a new utterance — not a failure.
       if (e.error === 'interrupted' || e.error === 'canceled') resolve({ result: 'ok' })
       else resolve({ result: 'error', error: e.error })
+      if (current === u) releasePlayback()
       onEnd?.()
     }
     // A synth left paused (app backgrounded) swallows new utterances on iOS.
     if (synth.paused) synth.resume()
     synth.speak(u)
   })
-}
-
-/**
- * Safari (iOS 17+) mutes page audio with the ring/silent switch unless the page asks for a "playback" audio session,
- * like a music app. Learners usually keep the phone on silent, so ask for it before speaking.
- */
-function requestPlaybackSession() {
-  const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession
-  try {
-    if (session && session.type !== 'playback') session.type = 'playback'
-  } catch {
-    /* older Safari / other browsers */
-  }
 }
 
 /** Speak Japanese text. Must be called directly from a user gesture on iOS. */
@@ -143,7 +136,7 @@ export async function speak(
 ): Promise<SpeakResult> {
   if (!ttsSupported || !text) return 'unsupported'
   const synth = window.speechSynthesis
-  requestPlaybackSession()
+  holdPlayback()
   // WebKit can drop an utterance queued right after cancel() when nothing was playing — only cancel real speech.
   if (synth.speaking || synth.pending) synth.cancel()
   if (!jaVoices.length) loadVoices()
@@ -156,6 +149,7 @@ export async function speak(
     retried = true
     synth.cancel()
     if (synth.paused) synth.resume()
+    holdPlayback()
     res = await play(utter(text, rate, undefined), opts.onEnd)
   }
   lastReport = { ...res, voice: voice?.name, voices: jaVoices.length, retried }
@@ -169,7 +163,6 @@ export function stopSpeaking() {
 /** iOS only lets speech start from a user gesture; a silent utterance inside a tap unlocks later auto-play. */
 export function unlockSpeech() {
   if (!ttsSupported) return
-  requestPlaybackSession()
   const u = new SpeechSynthesisUtterance(' ')
   u.volume = 0
   u.lang = 'ja-JP'
