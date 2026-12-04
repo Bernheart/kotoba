@@ -6,7 +6,7 @@ import { useT } from '../../lib/i18n'
 import { setSetting, useSettings } from '../../lib/settings'
 import { useSpeak } from '../../components/SpeakButton'
 import { applyScheduler } from '../../lib/srs/schedule'
-import { lastSpeechReport, ttsSupported, useJapaneseVoices, type SpeechReport } from '../../lib/tts'
+import { lastSpeechReport, ttsSupported, useJapaneseVoices, voiceLabel, type SpeechReport } from '../../lib/tts'
 import { useVocab } from '../../lib/vocab-context'
 import { BackupSection } from './BackupSection'
 import { SyncSection } from './SyncSection'
@@ -189,7 +189,7 @@ export function SettingsPage() {
             <b>{t.settings.noVoiceTitle}.</b> {t.settings.noVoiceIos} {t.settings.noVoiceMac} {t.settings.noVoiceAfter}
           </div>
         )}
-        <Row label={t.settings.voice}>
+        <Row label={t.settings.voice} hint={t.settings.voiceHint}>
           <select
             value={s.voiceURI}
             onChange={(e) => setSetting('voiceURI', e.target.value)}
@@ -198,7 +198,7 @@ export function SettingsPage() {
             <option value="">{t.settings.voiceAuto}</option>
             {voices.map((v) => (
               <option key={v.voiceURI} value={v.voiceURI}>
-                {v.name}
+                {voiceLabel(v, voices)}
               </option>
             ))}
           </select>

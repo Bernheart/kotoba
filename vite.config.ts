@@ -5,8 +5,20 @@ import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { viteSingleFile } from 'vite-plugin-singlefile'
 import { readFileSync, renameSync, existsSync } from 'node:fs'
+import { execSync } from 'node:child_process'
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'))
+
+// The commit a build came from, shown under Settings so a phone can tell which deploy it runs.
+function commit(): string {
+  if (process.env.GITHUB_SHA) return process.env.GITHUB_SHA.slice(0, 7)
+  try {
+    return execSync('git rev-parse --short=7 HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim()
+  } catch {
+    return ''
+  }
+}
+const version = [pkg.version, commit()].filter(Boolean).join(' · ')
 
 // Modes:
 //  - default: PWA (GitHub Pages sets BASE_PATH=/kotoba/)
@@ -62,7 +74,7 @@ export default defineConfig(({ mode }) => {
   }
   return {
     base: single ? './' : (process.env.BASE_PATH ?? '/'),
-    define: { __APP_VERSION__: JSON.stringify(pkg.version), __SINGLE__: JSON.stringify(single) },
+    define: { __APP_VERSION__: JSON.stringify(version), __SINGLE__: JSON.stringify(single) },
     plugins,
     publicDir: single ? false : 'public',
     build: single ? { outDir: 'dist-single', assetsInlineLimit: 100_000_000, chunkSizeWarningLimit: 5000 } : { chunkSizeWarningLimit: 1500 },

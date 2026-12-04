@@ -495,9 +495,10 @@ export const pl: Dict = {
     audio: 'Dźwięk',
     voice: 'Głos japoński',
     voiceAuto: 'Automatycznie',
+    voiceHint: 'Na iPhonie Safari daje tylko wbudowane głosy. Głosów pobranych w Ustawieniach (np. Otoya Enhanced) aplikacje webowe nie mogą używać.',
     rate: 'Tempo mowy',
     speechReport: (r: { result: string; error?: string; voice?: string; voices: number; retried: boolean }) =>
-      `${r.result === 'ok' ? '✓ Mowa ruszyła' : r.result === 'silent' ? '✗ Mowa nie ruszyła' : `✗ Błąd mowy${r.error ? ` (${r.error})` : ''}`} · głosy japońskie: ${r.voices}${r.voice ? ` · ${r.voice}` : ''}${r.retried ? ' · ponowiono z głosem systemowym' : ''}. Brak dźwięku mimo ✓? Wyłącz tryb cichy (przekreślony dzwonek u góry ekranu) — wycisza mowę na głośniku, ale nie w słuchawkach.`,
+      `${r.result === 'ok' ? '✓ Mowa ruszyła' : r.result === 'silent' ? '✗ Mowa nie ruszyła' : `✗ Błąd mowy${r.error ? ` (${r.error})` : ''}`} · głosy japońskie: ${r.voices}${r.voice ? ` · ${r.voice}` : ''}${r.retried ? ' · ponowiono z głosem systemowym' : ''}. Brak dźwięku mimo ✓? Wyłącz tryb cichy (przekreślony dzwonek u góry ekranu): na iPhonie wycisza mowę ze stron na głośniku (w słuchawkach gra), a aplikacja webowa nie może tego obejść.`,
     test: 'Test',
     autoplay: 'Odtwarzaj dźwięk po odsłonięciu odpowiedzi',
     noVoiceTitle: 'Brak japońskiego głosu',

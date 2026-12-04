@@ -1,9 +1,10 @@
 // Japanese text-to-speech via the Web Speech API.
 // iOS rules: speech must start inside a user gesture (call speak() synchronously from the tap handler),
 // and the voice list is unreliable (ja-JP voices may be missing from getVoices() yet still work via utterance.lang).
+// Safari on iOS lists only the built-in voices (not ones downloaded in Settings), and Silent Mode mutes page speech
+// on the speaker: speech runs in Safari's own audio session, which the page can't switch to playback.
 
 import { useSyncExternalStore } from 'react'
-import { holdPlayback, releasePlayback } from './audio-session'
 
 export const ttsSupported = typeof window !== 'undefined' && 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window
 
@@ -25,12 +26,37 @@ function loadVoices() {
   listeners.forEach((f) => f())
 }
 
+type VoiceInfo = Pick<SpeechSynthesisVoice, 'name' | 'voiceURI'>
+
+// iOS names every Kyoko just "Kyoko"; the quality is only in the id (com.apple.voice.compact.ja-JP.Kyoko).
+const QUALITIES: [RegExp, string, number][] = [
+  [/premium|高品質/i, 'Premium', 60],
+  [/enhanced|拡張/i, 'Enhanced', 50],
+  [/super-compact/i, 'Super-compact', 0],
+  [/compact/i, 'Compact', 10],
+]
+
+function quality(v: VoiceInfo): { label: string; bonus: number } | undefined {
+  const q = QUALITIES.find(([re]) => re.test(v.name) || re.test(v.voiceURI))
+  return q && { label: q[1], bonus: q[2] }
+}
+
 function score(v: SpeechSynthesisVoice): number {
   const i = PREFERRED.findIndex((p) => v.name.includes(p))
   let s = i >= 0 ? 100 - i : 0
-  if (/enhanced|premium|拡張|高品質/i.test(v.name)) s += 50
+  s += quality(v)?.bonus ?? 0
   if (v.localService) s += 5
   return s
+}
+
+/** The voice's name, plus its quality when another voice in the list has the same name. */
+export function voiceLabel(v: VoiceInfo, voices: readonly VoiceInfo[]): string {
+  const twins = voices.filter((x) => x.name === v.name)
+  if (twins.length < 2) return v.name
+  const q = quality(v)?.label
+  const unique = twins.filter((x) => quality(x)?.label === q).length === 1
+  if (q && unique && !v.name.toLowerCase().includes(q.toLowerCase())) return `${v.name} (${q})`
+  return `${v.name} #${twins.indexOf(v) + 1}`
 }
 
 let snapshot = { voices: jaVoices, loaded, anyVoices: false }
@@ -99,10 +125,7 @@ function play(u: SpeechSynthesisUtterance, onEnd?: () => void): Promise<{ result
     let started = false
     const timer = setTimeout(() => {
       // No start event in time: either no voice, or the engine is stuck.
-      if (!started && current === u) {
-        releasePlayback()
-        resolve({ result: 'silent' })
-      }
+      if (!started && current === u) resolve({ result: 'silent' })
     }, 1500)
     u.onstart = () => {
       started = true
@@ -112,7 +135,6 @@ function play(u: SpeechSynthesisUtterance, onEnd?: () => void): Promise<{ result
     u.onend = () => {
       clearTimeout(timer)
       if (!started) resolve({ result: 'ok' })
-      if (current === u) releasePlayback()
       onEnd?.()
     }
     u.onerror = (e) => {
@@ -120,7 +142,6 @@ function play(u: SpeechSynthesisUtterance, onEnd?: () => void): Promise<{ result
       // "interrupted"/"canceled" happen when we start a new utterance — not a failure.
       if (e.error === 'interrupted' || e.error === 'canceled') resolve({ result: 'ok' })
       else resolve({ result: 'error', error: e.error })
-      if (current === u) releasePlayback()
       onEnd?.()
     }
     // A synth left paused (app backgrounded) swallows new utterances on iOS.
@@ -136,7 +157,6 @@ export async function speak(
 ): Promise<SpeakResult> {
   if (!ttsSupported || !text) return 'unsupported'
   const synth = window.speechSynthesis
-  holdPlayback()
   // WebKit can drop an utterance queued right after cancel() when nothing was playing — only cancel real speech.
   if (synth.speaking || synth.pending) synth.cancel()
   if (!jaVoices.length) loadVoices()
@@ -149,10 +169,9 @@ export async function speak(
     retried = true
     synth.cancel()
     if (synth.paused) synth.resume()
-    holdPlayback()
-    res = await play(utter(text, rate, undefined), opts.onEnd)
+      res = await play(utter(text, rate, undefined), opts.onEnd)
   }
-  lastReport = { ...res, voice: voice?.name, voices: jaVoices.length, retried }
+  lastReport = { ...res, voice: voice && voiceLabel(voice, jaVoices), voices: jaVoices.length, retried }
   return res.result
 }
 
