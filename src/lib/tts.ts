@@ -5,8 +5,11 @@
 // on the speaker: speech runs in Safari's own audio session, which the page can't switch to playback.
 
 import { useSyncExternalStore } from 'react'
+import { loadRecordings, playClip, RECORDED_VOICES, recordedVoiceFor, stopRecording, unlockRecordings } from './recordings'
 
 export const ttsSupported = typeof window !== 'undefined' && 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window
+/** Recorded clips need only an <audio> element; the phone's voice covers text without a clip. */
+export const speechSupported = ttsSupported || (typeof window !== 'undefined' && 'Audio' in window)
 
 let allVoices: SpeechSynthesisVoice[] = []
 let jaVoices: SpeechSynthesisVoice[] = []
@@ -75,6 +78,12 @@ if (ttsSupported) {
     if (document.hidden) window.speechSynthesis.cancel()
   })
 }
+if (typeof window !== 'undefined') {
+  RECORDED_VOICES.forEach((v) => void loadRecordings(v))
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stopRecording()
+  })
+}
 
 export function useJapaneseVoices() {
   return useSyncExternalStore(
@@ -102,6 +111,8 @@ export interface SpeechReport {
   result: SpeakResult
   error?: string
   voice?: string
+  /** Credit of the recorded voice, when a recording played instead of the phone's voice. */
+  recording?: string
   voices: number
   retried: boolean
 }
@@ -150,18 +161,30 @@ function play(u: SpeechSynthesisUtterance, onEnd?: () => void): Promise<{ result
   })
 }
 
-/** Speak Japanese text. Must be called directly from a user gesture on iOS. */
+/** Speak Japanese text: a recorded clip when there is one, else the phone's voice. Call it from the tap on iOS. */
 export async function speak(
   text: string,
   opts: { rate?: number; voiceURI?: string; onEnd?: () => void } = {},
 ): Promise<SpeakResult> {
-  if (!ttsSupported || !text) return 'unsupported'
+  if (!text || typeof window === 'undefined') return 'unsupported'
+  const rate = opts.rate ?? 0.9
+  const recorded = recordedVoiceFor(opts.voiceURI)
+  if (recorded) {
+    if (ttsSupported && (window.speechSynthesis.speaking || window.speechSynthesis.pending)) window.speechSynthesis.cancel()
+    // Synchronous up to its first await, so the tap still counts on iOS.
+    const clip = playClip(recorded, text, rate, opts.onEnd)
+    if (clip && (await clip)) {
+      lastReport = { result: 'ok', recording: recorded.credit, voices: jaVoices.length, retried: false }
+      return 'ok'
+    }
+  }
+  if (!ttsSupported) return 'unsupported'
+  stopRecording()
   const synth = window.speechSynthesis
   // WebKit can drop an utterance queued right after cancel() when nothing was playing — only cancel real speech.
   if (synth.speaking || synth.pending) synth.cancel()
   if (!jaVoices.length) loadVoices()
-  const rate = opts.rate ?? 0.9
-  const voice = pickVoice(opts.voiceURI)
+  const voice = pickVoice(recorded ? undefined : opts.voiceURI)
   let res = await play(utter(text, rate, voice), opts.onEnd)
   let retried = false
   // A voice picked from getVoices() can be stale after an iOS update; fall back to the system's ja-JP voice.
@@ -169,18 +192,20 @@ export async function speak(
     retried = true
     synth.cancel()
     if (synth.paused) synth.resume()
-      res = await play(utter(text, rate, undefined), opts.onEnd)
+    res = await play(utter(text, rate, undefined), opts.onEnd)
   }
   lastReport = { ...res, voice: voice && voiceLabel(voice, jaVoices), voices: jaVoices.length, retried }
   return res.result
 }
 
 export function stopSpeaking() {
+  stopRecording()
   if (ttsSupported) window.speechSynthesis.cancel()
 }
 
 /** iOS only lets speech start from a user gesture; a silent utterance inside a tap unlocks later auto-play. */
 export function unlockSpeech() {
+  unlockRecordings()
   if (!ttsSupported) return
   const u = new SpeechSynthesisUtterance(' ')
   u.volume = 0

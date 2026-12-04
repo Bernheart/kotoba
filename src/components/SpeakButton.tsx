@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useT } from '../lib/i18n'
 import { getSettings } from '../lib/settings'
-import { speak, ttsSupported, useJapaneseVoices } from '../lib/tts'
+import { loadRecordings, prefetchClip, recordedVoiceFor } from '../lib/recordings'
+import { speak, speechSupported, useJapaneseVoices } from '../lib/tts'
 import { IconSpeaker } from './icons'
 import { useToast } from './ui'
 
@@ -43,7 +44,12 @@ export function SpeakButton({
   const t = useT()
   const say = useSpeak()
   const [playing, setPlaying] = useState(false)
-  if (!ttsSupported) return null
+  // Fetch the recording while the card is on screen, so the tap plays it without waiting.
+  useEffect(() => {
+    const voice = recordedVoiceFor(getSettings().voiceURI)
+    if (voice) void loadRecordings(voice).then(() => prefetchClip(voice, text))
+  }, [text])
+  if (!speechSupported) return null
   const dims = { sm: 'h-9 w-9', md: 'h-11 w-11', lg: 'h-14 w-14' }[size]
   const icon = { sm: 18, md: 22, lg: 26 }[size]
   return (
@@ -66,6 +72,4 @@ export function SpeakButton({
   )
 }
 
-export function wordSpeech(w: { kana: string; tts?: string }): string {
-  return (w.tts ?? w.kana).replace(/[～〜]/g, '')
-}
+export { wordSpeech } from '../lib/speech-text'

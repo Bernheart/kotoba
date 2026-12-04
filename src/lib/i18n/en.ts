@@ -492,10 +492,15 @@ export const en = {
     audio: 'Audio',
     voice: 'Japanese voice',
     voiceAuto: 'Automatic',
-    voiceHint: 'On iPhone, Safari offers only the built-in voices. Voices downloaded in Settings (e.g. Otoya Enhanced) can’t be used by web apps.',
+    voiceHint: 'Recordings (VOICEVOX) cover every built-in word and example, and they play even in Silent Mode. Anything else, like your own words, uses this device’s voice, which Silent Mode mutes on iPhone (and Safari offers only the built-in voices there).',
+    voiceRecorded: 'Recordings',
+    voiceDevice: 'This device’s voices',
+    voiceCredit: (credits: string) => `Recorded voices: ${credits}.`,
     rate: 'Speech rate',
-    speechReport: (r: { result: string; error?: string; voice?: string; voices: number; retried: boolean }) =>
-      `${r.result === 'ok' ? '✓ Speech started' : r.result === 'silent' ? '✗ Speech never started' : `✗ Speech error${r.error ? ` (${r.error})` : ''}`} · ${r.voices} Japanese ${r.voices === 1 ? 'voice' : 'voices'}${r.voice ? ` · ${r.voice}` : ''}${r.retried ? ' · retried with the system voice' : ''}. No sound but ✓? Turn Silent Mode off (crossed-out bell at the top of the screen): on iPhone it mutes speech from websites on the speaker (headphones still play), and a web app can't get around that.`,
+    speechReport: (r: { result: string; error?: string; voice?: string; recording?: string; voices: number; retried: boolean }) =>
+      r.recording
+        ? `✓ Recording · ${r.recording}`
+        : `${r.result === 'ok' ? '✓ Speech started' : r.result === 'silent' ? '✗ Speech never started' : `✗ Speech error${r.error ? ` (${r.error})` : ''}`} · ${r.voices} Japanese ${r.voices === 1 ? 'voice' : 'voices'}${r.voice ? ` · ${r.voice}` : ''}${r.retried ? ' · retried with the system voice' : ''}. No sound but ✓? Turn Silent Mode off (crossed-out bell at the top of the screen): on iPhone it mutes speech from websites on the speaker (headphones still play), and a web app can't get around that.`,
     test: 'Test',
     autoplay: 'Play audio when the answer is shown',
     noVoiceTitle: 'No Japanese voice found',

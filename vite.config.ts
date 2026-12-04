@@ -57,7 +57,8 @@ export default defineConfig(({ mode }) => {
           ],
         },
         workbox: {
-          globPatterns: ['**/*.{js,css,html,svg,webmanifest}', 'icons/*.png', 'apple-touch-icon.png'],
+          // Recordings (public/audio) are fetched on demand and kept by src/lib/recordings.ts; only their lists are precached.
+          globPatterns: ['**/*.{js,css,html,svg,webmanifest}', 'icons/*.png', 'apple-touch-icon.png', 'audio/*/index.json'],
           // Noto fonts are ~120 unicode-range slices: cache the ones actually used, on demand.
           runtimeCaching: [
             {

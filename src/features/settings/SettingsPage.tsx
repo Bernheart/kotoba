@@ -6,6 +6,8 @@ import { useT } from '../../lib/i18n'
 import { setSetting, useSettings } from '../../lib/settings'
 import { useSpeak } from '../../components/SpeakButton'
 import { applyScheduler } from '../../lib/srs/schedule'
+import { RECORDED_VOICES, recordedValue } from '../../lib/recordings'
+import { SPEECH_TEST } from '../../lib/speech-text'
 import { lastSpeechReport, ttsSupported, useJapaneseVoices, voiceLabel, type SpeechReport } from '../../lib/tts'
 import { useVocab } from '../../lib/vocab-context'
 import { BackupSection } from './BackupSection'
@@ -196,11 +198,22 @@ export function SettingsPage() {
             className="h-10 max-w-[180px] rounded-xl border border-line bg-bg-2 px-2 text-[15px]"
           >
             <option value="">{t.settings.voiceAuto}</option>
-            {voices.map((v) => (
-              <option key={v.voiceURI} value={v.voiceURI}>
-                {voiceLabel(v, voices)}
-              </option>
-            ))}
+            <optgroup label={t.settings.voiceRecorded}>
+              {RECORDED_VOICES.map((v) => (
+                <option key={v.id} value={recordedValue(v)}>
+                  {v.name}
+                </option>
+              ))}
+            </optgroup>
+            {voices.length > 0 && (
+              <optgroup label={t.settings.voiceDevice}>
+                {voices.map((v) => (
+                  <option key={v.voiceURI} value={v.voiceURI}>
+                    {voiceLabel(v, voices)}
+                  </option>
+                ))}
+              </optgroup>
+            )}
           </select>
         </Row>
         <Row label={t.settings.rate}>
@@ -210,7 +223,7 @@ export function SettingsPage() {
           <Toggle checked={s.autoplayAudio} onChange={(v) => setSetting('autoplayAudio', v)} label={t.settings.autoplay} />
         </Row>
         <Row label={t.settings.test}>
-          <Button size="sm" onClick={() => void say('こんにちは。日本語の勉強、がんばりましょう！').then(() => setSpeech(lastSpeechReport()))}>
+          <Button size="sm" onClick={() => void say(SPEECH_TEST).then(() => setSpeech(lastSpeechReport()))}>
             ▶ こんにちは
           </Button>
         </Row>
@@ -228,6 +241,7 @@ export function SettingsPage() {
         <div className="space-y-2 px-4 py-3.5 text-[14px] text-muted">
           <p>{t.settings.aboutBody}</p>
           <p>{t.kanji.credit}</p>
+          <p>{t.settings.voiceCredit(RECORDED_VOICES.map((v) => v.credit).join(', '))}</p>
           <a className="inline-block text-accent underline-offset-4 hover:underline" href="https://github.com/Bernheart/kotoba" target="_blank" rel="noreferrer">
             {t.settings.source} ↗
           </a>

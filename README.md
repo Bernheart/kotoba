@@ -139,7 +139,11 @@ Double-click the file to open it in Chrome or Safari on the Mac. What's differen
 
 ## Audio
 
-Audio uses the Web Speech API with Japanese voices. **On iPhone**, if you hear nothing, go to *Settings → Accessibility → Spoken Content → Voices → Japanese* and download a voice (Kyoko or O-ren). **On a Mac**, go to *System Settings → Accessibility → Spoken Content → System voice → Manage Voices… → Japanese*. iOS only allows sound after a tap, so the first sound in a session always comes from a button.
+Every built-in word, example sentence and kana has a recording, made with [VOICEVOX](https://voicevox.hiroshiba.jp) (**VOICEVOX:青山龍星**, **VOICEVOX:No.7**; pick one under *Settings → Audio*). Recordings play like any media, so on iPhone they also play in Silent Mode. A clip is fetched the first time it plays and then kept for offline use.
+
+Anything without a recording (your own words, say) uses the Web Speech API. **On iPhone**, Silent Mode mutes it on the speaker, and Safari only offers the built-in voices (e.g. Kyoko), not ones downloaded in Settings. If you hear nothing, go to *Settings → Accessibility → Spoken Content → Voices → Japanese* and download a voice. **On a Mac**, go to *System Settings → Accessibility → Spoken Content → System voice → Manage Voices… → Japanese*. iOS only allows sound after a tap, so the first sound in a session always comes from a button.
+
+To re-record after editing words or sentences, start the [VOICEVOX engine](https://github.com/VOICEVOX/voicevox_engine/releases) (it listens on port 50021) and run `npm run voices`. Only new or changed texts are recorded, and clips no longer used are deleted. Words are read from their kanji, for a better pitch accent; where VOICEVOX reads a kanji differently from the furigana, that part is read from the kana. Recording needs ffmpeg with the macOS AAC encoder.
 
 ## Keyboard shortcuts (Mac)
 

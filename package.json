@@ -13,7 +13,8 @@
     "e2e": "playwright test",
     "build:single": "vite build --mode single",
     "icons": "node scripts/gen-icons.mjs",
-    "arcane": "jiti tools/arcane/cli.ts"
+    "arcane": "jiti tools/arcane/cli.ts",
+    "voices": "jiti tools/voices/cli.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.118.0",
